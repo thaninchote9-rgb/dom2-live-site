@@ -225,3 +225,18 @@
  .shell .card strong{font-size:11.5px}
 }
 @media(max-width:370px){.shell .card strong{font-size:10px}.shell .tabs button small{font-size:9px}}
+.received,.resume,.bill,.recovery{border:1px solid #f1dce7;border-radius:17px;background:#fff5f8;padding:15px 17px}
+.shell .received,.resume{display:flex;align-items:center;justify-content:space-between;font-weight:800;color:#98274a;margin:0 0 15px;width:100%}
+.received button{font-size:20px;min-width:32px}
+.bill{display:flex;flex-direction:column;gap:15px}
+.bill strong{font-weight:800;font-size:19px}
+.recovery{font-size:14px;background:#faf8fc;border-color:#ebe6ef;min-width:0}
+.recovery summary{cursor:pointer;font-weight:750}
+.recovery code,.recovery input{display:block;width:100%;padding:10px 12px;border:1px solid #e9e4ed;border-radius:9px;background:white;margin:12px 0;overflow-wrap:anywhere;user-select:all}
+.recovery p{margin-top:12px;font-size:13px}
+.intro .link{white-space:nowrap}
+.rates b{color:#9f173f}
+.shell .narrow{gap:14px}
+@media(max-width:460px){.bill{padding:14px}.bill .primary{font-size:13px}.recovery{padding:11px}.rates button{padding-inline:10px}}
+.photos .bill .primary{align-self:stretch}
+.rates button{text-align:left}

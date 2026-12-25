@@ -2,6 +2,7 @@ import {NextResponse} from "next/server";
 import {spawn} from "node:child_process";
 import path from "node:path";
 import {itemById,faceIds} from "../../../../lib/studio/catalog";
+import {checkOrder,checkout,notify,recover} from "../../../../lib/studio/billing";
 import {beginJob,cancelJob,finishJob,getPhoto,needUser,reject,removePhoto,
   startSession,status,StudioError,unlockPhoto} from "../../../../lib/studio/store";
 
@@ -109,10 +110,20 @@ export async function GET(req,{params}) {
 }
 export async function POST(req,{params}) {
   try {
-    checkOrigin(req);
     const {action}=await params;
+    if(action==="notify"){
+      await notify((await read(req,1024)).toString("utf8"),req.headers.get("x-studio-signature"));
+      return json({ok:true});
+    }
+    checkOrigin(req);
     if(action==="start")return startSession(req,json({ok:true}));
     const user=needUser(req);
+    if(["checkout","check","recover"].includes(action)) {
+      const body=parse((await read(req,650)).toString("utf8")) || {};
+      if(action==="checkout")return json(await checkout(user,body.count,body.photo||""));
+      if(action==="check")return json(await checkOrder(user,body.id));
+      return json({restored:await recover(user,body.code)});
+    }
     if(action==="create")return await makePhoto(req,user);
     if(action==="unlock"||action==="remove"){
       const {id}=parse((await read(req,200)).toString("utf8"))||{};

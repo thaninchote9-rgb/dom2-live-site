@@ -31,6 +31,16 @@ function StylePreview({o}) {
   </span>;
 }
 
+function PurchaseCode({order}) {
+  const [copied,setCopied]=useState(false);
+  return <details className={s.recovery}>
+    <summary>Сохранить код покупки · {order.count} фото</summary>
+    <p>По этому коду можно перенести остаток на другое устройство. Сами фотографии не переносятся. Никому не отправляй код.</p>
+    <code>{order.code}</code>
+    <button className={s.link} onClick={async()=>{try{await navigator.clipboard.writeText(order.code);setCopied(true)}catch{setCopied(false)}}}>{copied?"Скопировано":"Скопировать код"}</button>
+  </details>;
+}
+
 export default function Editor() {
   const [step,setStep]=useState("edit");
   const [tab,setTab]=useState("Причёски");
@@ -41,6 +51,10 @@ export default function Editor() {
   const [photoId,setPhotoId]=useState("");
   const [error,setError]=useState("");
   const [busy,setBusy]=useState("");
+  const [paymentMessage,setPaymentMessage]=useState("");
+  const [invoice,setInvoice]=useState("");
+  const [recovery,setRecovery]=useState("");
+  const [removeMark,setRemoveMark]=useState(false);
   const [family,setFamily]=useState("Все");
   const [expanded,setExpanded]=useState(false);
   const [useTemplate,setUseTemplate]=useState(false);
@@ -52,7 +66,7 @@ export default function Editor() {
   const input=useRef(null);
   const top=useRef(null);
   const user=state?.account;
-  const free=item.access==="trial" && (!user || user.trial);
+  const free=item.access==="trial" && (!user || (user.trial&&user.credits===0));
   const hasCredit=user?.credits>0 && (item.access!=="pack"||user.full) && state?.ai;
   const allowed=free||hasCredit;
   const chosen=state?.photos.find(o=>o.id===photoId);
@@ -60,7 +74,10 @@ export default function Editor() {
   const families=[...new Set(all.map(o=>o.family).filter(Boolean))];
   const rows=family==="Все"?all:all.filter(o=>o.family===family);
   const needSmile=tab==="Тон зубов" && portrait && !portrait.teethVisible;
-  const hasTrial=!user||user.trial;
+  const hasTrial=!user||user.trial&&user.credits===0;
+  const target=back==="result"&&chosen?.watermark&&removeMark?chosen.id:"";
+  const payable=state?.payments && (size<=state.maxPack || (target&&size===1));
+  const pending=state?.pending;
   const packSection=tab==="Причёски"||tab==="Платья";
   const locked=o=>!(o.access==="trial" && hasTrial) && !(user?.credits>0 && (o.access!=="pack"||user.full)&&state?.ai);
   const mode=state?.ai&&!(free&&useTemplate)?"openai":"template";
@@ -76,9 +93,47 @@ export default function Editor() {
   }
   useEffect(()=>{
     let alive=true;
-    api("state").then(next=>{if(alive)setState(next)}).catch(()=>{if(alive)setError("Не удалось открыть студию. Проверь подключение и попробуй ещё раз.")});
+    const order=new URLSearchParams(window.location.search).get("order");
+    api("state").then(next=>{
+      if(!alive)return;
+      setState(next);
+      if(order&&/^d2[st]_[0-9a-f]{32}$/.test(order)){
+        setInvoice(order);setStep("photos");
+        window.history.replaceState(null,"","/studio");
+      } else if(next.pending?.id) setInvoice(next.pending.id);
+    }).catch(()=>{if(alive)setError("Не удалось открыть студию. Проверь подключение и попробуй ещё раз.")});
     return ()=>{alive=false};
   },[]);
+  useEffect(()=>{
+    if(!invoice)return;
+    let stopped=false,checking=false;
+    async function check(){
+      if(document.hidden||checking||stopped)return;
+      checking=true;
+      try {
+        const info=await api("check",{id:invoice});
+        if(stopped)return;
+        if(info.state==="paid"){
+          const next=await refresh();
+          if(stopped)return;
+          setInvoice("");setConsent(false);setError("");
+          setPaymentMessage(info.unlocked?"Оплата прошла. Фото без водяного знака готово.":"Оплата прошла. Доступно фото: "+next.account.credits+".");
+          if(info.unlocked){
+            const result=next.photos.find(o=>!o.watermark&&o.id===info.photo);
+            if(result){setPhotoId(result.id);go("result")}else go("photos");
+          } else go("edit");
+        } else if(!["starting","pending"].includes(info.state)||info.expires<Date.now()){
+          await refresh();setInvoice("");setPaymentMessage("Оплата не завершена. Если деньги списаны, проверь заказ по коду покупки.");
+        }
+      }catch(e){
+        if(!stopped)setPaymentMessage(e.message);
+      }finally{checking=false}
+    }
+    check();
+    const timer=setInterval(check,7000);
+    window.addEventListener("focus",check);
+    return ()=>{stopped=true;clearInterval(timer);window.removeEventListener("focus",check)};
+  },[invoice]);
   useEffect(()=>{
     if (!state?.busy) return;
     const interval=setInterval(()=>refresh().catch(()=>{}),3500);
@@ -88,7 +143,7 @@ export default function Editor() {
     if(portrait?.url)URL.revokeObjectURL(portrait.url);
   },[portrait]);
   function rates(from="edit",count=1) {
-    setSize(count);setBack(from);go("prices");
+    setSize(count);setBack(from);setRemoveMark(false);go("prices");
   }
   async function run(note,task) {
     if(working)return;
@@ -134,8 +189,22 @@ export default function Editor() {
     if(!confirm)return setConfirm(true);
     run("Удаляем…",async()=>{await api("remove",{id:chosen.id});await refresh();go("photos")});
   }
+  function orderPhotos(){
+    run("Готовим счёт…",async()=>{
+      if(!user)await api("start",{});
+      const order=await api("checkout",{count:size,photo:target});
+      await refresh();setInvoice(order.id);setPaymentMessage("");go("photos");
+    });
+  }
+  function recoverPurchase(){
+    run("Проверяем покупку…",async()=>{
+      if(!user)await api("start",{});
+      const r=await api("recover",{code:recovery});
+      await refresh();setRecovery("");setConsent(false);setPaymentMessage("Доступно фото по коду: "+r.restored+".");go("photos");
+    });
+  }
   function unlock(){
-    if(!user?.credits)return rates("result");
+    if(!user?.credits){rates("result");setRemoveMark(true);return}
     run("Готовим оригинал…",async()=>{await api("unlock",{id:chosen.id});await refresh()});
   }
   function chooseTab(name) {
@@ -152,7 +221,9 @@ export default function Editor() {
       <button disabled={working} className={s.nav} onClick={()=>rates(step==="result"?step:"edit")}>Цены</button>
       <button disabled={working} className={s.nav} onClick={()=>{go("photos");refresh().catch(()=>setError("Проверь подключение."))}}>Мои фото</button>
     </div>
-    {step==="edit"&&<p className={s.intro}>{hasTrial?"Одно бесплатное фото на выбор. Примерь голливудские волны, алое платье или образ звезды реалити-шоу.":"Бесплатное фото уже создано. Готовый снимок можно скачать в разделе «Мои фото» в течение 24 часов."}</p>}
+    {paymentMessage&&<p role="status" className={s.received}>{paymentMessage}<button onClick={()=>setPaymentMessage("")} aria-label="Скрыть сообщение">×</button></p>}
+    {step==="edit"&&<p className={s.intro}>{user?.credits?"Без водяного знака · Доступно фото: "+user.credits+".":hasTrial?"Одно бесплатное фото на выбор. Примерь голливудские волны, алое платье или образ звезды реалити-шоу.":"Бесплатная примерка использована. Снимки хранятся 24 часа."} <button className={s.link} onClick={()=>rates("edit")}>От $1 / 100 ₽</button></p>}
+    {pending&&step!=="photos"&&<button className={s.resume} disabled={working} onClick={()=>go("photos")}>Перейти к счёту · {price(pending.count)} →</button>}
     <div className={s.inner} aria-busy={working}>
     {step==="edit"&& <div className={s.columns}>
       <div className={s.tools}>
@@ -226,19 +297,32 @@ export default function Editor() {
           <button className={s.primary} disabled={working||!state||(!!portrait&&allowed&&(!consent||state.busy||!!needSmile))} onClick={create}>
             {!allowed?"Посмотреть тариф · "+price(item.access==="pack"?5:1):!portrait?"Выбрать фото":free?"Создать бесплатно":"Создать за 1 фото"}<Icon name="right" size={18}/>
           </button>
-          {!allowed&&<span className={s.hint}>Оплата пока не подключена.</span>}
+          {!allowed&&!state?.payments&&<span className={s.hint}>Приём платежей временно приостановлен.</span>}
           {!allowed&&hasTrial&&<button className={s.link} disabled={working} onClick={()=>chooseTab("Причёски")}>Вернуться к бесплатному образу</button>}
           {!!state?.photos?.length&&<button className={s.link} disabled={working} onClick={()=>go("photos")}>Посмотреть мои фото</button>}
         </div>
     </div>}
     {step==="photos"&&state&&<div className={s.photos}>
       <h2>Мои фото</h2>
+      {pending&&<div className={s.bill}>
+        <strong>Счёт за {pending.count} фото · {price(pending.count)}</strong>
+        <p>Сохрани код покупки. Оплата откроется в новой вкладке. Когда вернёшься сюда, студия проверит платёж автоматически.</p>
+        <PurchaseCode order={pending}/>
+        {pending.url&&<a className={s.primary} href={pending.url} target="_blank" rel="noreferrer noopener">Оплатить {pending.count*100} ₽</a>}
+        <button className={s.link} disabled={working} onClick={()=>run("Проверяем…",async()=>{const o=await api("check",{id:pending.id});await refresh();if(o.state==="paid"){setInvoice("");setPaymentMessage("Оплата подтверждена.")}else setPaymentMessage("Касса ещё не подтвердила оплату.")})}>Проверить оплату</button>
+      </div>}
+      {!!user?.credits&&<p className={s.note}>Осталось фото без водяного знака: {user.credits}</p>}
+      {state.purchases?.filter(o=>o.remaining>0).map(o=><PurchaseCode key={o.id} order={o}/>)}
+      <details className={s.recovery}><summary>Восстановить покупку по коду</summary><p>Перенесутся только неиспользованные фото. Старый код перестанет действовать.</p>
+        <input type="password" maxLength={60} autoComplete="off" aria-label="Код покупки" value={recovery} placeholder="Вставь код покупки" onChange={e=>setRecovery(e.target.value)}/>
+        <button className={s.link} disabled={working||!recovery} onClick={recoverPurchase}>Восстановить</button>
+      </details>
       <p>Твои снимки видны только в этом браузере и хранятся 24 часа. На общем устройстве удали их сразу после скачивания. Очистка cookies закроет доступ.</p>
       {notice}
       {state.photos.length?<div className={s.saved}>{state.photos.map(o=><button className={s.card} key={o.id} onClick={()=>{setPhotoId(o.id);go("result")}}>
         <span className={s.picture}><Image src={resultUrl(o)} alt="" fill unoptimized/></span>
         <strong>{itemById(o.style)?.name}</strong><small>{o.watermark?"С водяным знаком":"Без водяного знака"}</small>
-      </button>)}</div>:<p>{hasTrial?"Здесь появится твой снимок. Твоя бесплатная примерка ещё доступна.":"Сохранённых фото нет. Бесплатная примерка уже использована."}</p>}
+      </button>)}</div>:<p>{user?.trial||!user?"Здесь появится твой снимок. Твоя бесплатная примерка ещё доступна.":"Сохранённых фото нет. Бесплатная примерка уже использована."}</p>}
       <button className={s.primary} disabled={working} onClick={()=>go("edit")}>К образам</button>
     </div>}
     {step==="photos"&&!state&&notice}
@@ -251,7 +335,7 @@ export default function Editor() {
         {notice}
         <a className={s.primary} href={resultUrl(chosen,true)} download="dom2-live.jpg">Скачать фото ↓</a>
         {chosen.watermark&&<button className={s.outline} disabled={working} onClick={unlock}>Без водяного знака · {user?.credits?"1 фото":price(1)}</button>}
-        {chosen.watermark&&!user.credits&&<small>Бесплатная версия с водяным знаком. Оплата пока не подключена.</small>}
+        {chosen.watermark&&!user.credits&&<small>Сними водяной знак на этом фото без повторной генерации.</small>}
         <small>На общем устройстве скачай снимок и удали его из студии.</small>
         <button className={s.link} disabled={working} onClick={()=>go("edit")}>Другие образы</button>
         <button className={s.back} disabled={working} onClick={remove}>{confirm?"Подтвердить удаление навсегда":"Удалить фото"}</button>
@@ -260,17 +344,21 @@ export default function Editor() {
     </div>}
     {step==="prices"&&<div className={s.narrow}>
       <button className={s.back} onClick={()=>go(back)}><Icon name="back" size={16}/>Назад</button>
-      <h2>Фото без водяного знака</h2>
-      <p>Одна бесплатная примерка с водяным знаком. Выбери голливудские волны, алое платье или образ звезды реалити-шоу.</p>
+      <h2>{target?"Снять водяной знак":"Фото без водяного знака"}</h2>
+      {target?<p>Одна обработка откроет этот снимок без знака. Остальные останутся на балансе. Если снимок удалён, сохраним все оплаченные обработки.</p>:<p>Выбери количество снимков. Оплата разовая, без подписки.</p>}
       <div className={s.rates}>
-      {packs.map(p=><button key={p.count} aria-pressed={p.count===size} onClick={()=>setSize(p.count)}>
-        <span>{p.count} фото {p.count===5&&<small>Все причёски и платья</small>}</span><b>{p.rub} ₽ / ${p.usd}</b>
+      {packs.map(p=><button key={p.count} disabled={working} aria-pressed={p.count===size} onClick={()=>setSize(p.count)}>
+        <span>{p.count} фото {p.count===5&&<small>Все причёски и платья</small>}</span><b>${p.usd} / {p.rub} ₽</b>
       </button>)}
       </div>
       <p>За одно оплаченное фото можно получить чистую версию готового снимка или создать новый образ. Смена фона всегда платная.</p>
       <p>Пакет на 5 фото открывает все 18 причёсок и 10 платьев. Комбинируй образы по своему выбору.</p>
-      <p className={s.note}>Оплата пока не подключена. Деньги не списываются.</p>
-      <button className={s.primary} onClick={()=>go("edit")}>К образам</button>
+      <small>Доллары указаны для ориентира по тарифу студии. Счёт выставляется в рублях. На странице оплаты выбери доступный способ, например СБП или криптовалюту.</small>
+      {notice}
+      {pending?<button className={s.primary} onClick={()=>go("photos")}>Открыть текущий счёт</button>:payable?
+        <button className={s.primary} disabled={working} onClick={orderPhotos}>Получить счёт на {size*100} ₽</button>:
+        <p className={s.note}>{state?.payments?"Нет свободных обработок для этого пакета. Новый счёт не выставлен.":"Приём платежей временно приостановлен."}</p>}
+      <button className={s.link} disabled={working} onClick={()=>go("edit")}>К образам</button>
     </div>}
     </div>
   </div>;
