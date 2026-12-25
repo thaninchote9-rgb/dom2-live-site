@@ -120,7 +120,14 @@ export default function Editor() {
         const next=await refresh();
         setPhotoId(r.id);setPortrait(null);setConsent(false);
         go(next.photos.some(p=>p.id===r.id)?"result":"photos");
-      } catch(e) {await refresh().catch(()=>{}); setConsent(false);throw e}
+      } catch(e) {
+        const next=await refresh().catch(()=>null);
+        if(next?.ai!==state.ai)setConsent(false);
+        if(next?.photos?.[0] && !state.photos.some(o=>o.id===next.photos[0].id)){
+          setPhotoId(next.photos[0].id);setPortrait(null);setConsent(false);go("result");return;
+        }
+        throw e;
+      }
     });
   }
   function remove() {

@@ -2,7 +2,7 @@ import {NextResponse} from "next/server";
 import {spawn} from "node:child_process";
 import path from "node:path";
 import {itemById,faceIds} from "../../../../lib/studio/catalog";
-import {beginJob,cancelJob,finishJob,getPhoto,needUser,rate,reject,removePhoto,
+import {beginJob,cancelJob,finishJob,getPhoto,needUser,reject,removePhoto,
   startSession,status,StudioError,unlockPhoto} from "../../../../lib/studio/store";
 
 export const runtime="nodejs";
@@ -82,14 +82,13 @@ async function makePhoto(req,user) {
   if(!item||!["template","openai"].includes(engine)||req.headers.get("x-consent")!=="portrait-v1")
     reject(400,"Выбери образ и подтверди согласие на обработку своего фото.");
   if(req.headers.get("content-type")!=="image/jpeg")reject(415,"Нужен портрет JPEG.");
-  rate(req,"render",12,3600000);
   const coords=parse(req.headers.get("x-points"));
   if(!Array.isArray(coords) || coords.length!==faceIds.length || !coords.every(p=>Array.isArray(p)&&p.length===2&&p.every(n=>Number.isInteger(n)&&n>=0&&n<1024)))
     reject(400,"Не получилось найти лицо. Выбери другой портрет.");
   const points=Object.fromEntries(faceIds.map((id,i)=>[id,coords[i]]));
   const buf=await read(req,1250000);
   if(buf.length<1024||buf[0]!==255||buf[1]!==216||points[454][0]-points[234][0]<100)reject(400,"Выбери портрет покрупнее.");
-  const job=beginJob(req,user,item,engine);
+  const job=beginJob(user,item,engine);
   try {
     const output=await render({key:job.key,prompt:description(item),safety:job.safety,free:job.free,id:item.id,points,image:buf.toString("base64")});
     finishJob(job,output);
