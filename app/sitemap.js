@@ -11,6 +11,7 @@ const staticRoutes = [
   "/",
   "/shorts",
   "/archive",
+  "/studio",
   "/news",
   todayPath,
   "/smotret-dom-2-ne-iz-rf",

@@ -3,7 +3,7 @@ import { TELEGRAM_URL, YOUTUBE_CHANNEL_URL } from "../lib/youtube-channel";
 import { Refresh } from "./Refresh";
 import "./magazine.css";
 
-const links = [["home", "/", "Главная"], ["news", "/news", "Новости"], ["video", "/archive", "Видео"], ["shorts", "/shorts", "Shorts"]];
+const links = [["home", "/", "Главная"], ["news", "/news", "Новости"], ["video", "/archive", "Видео"], ["shorts", "/shorts", "Shorts"], ["studio", "/studio", "Фотостудия"]];
 
 export function Frame({ section = "", refresh = false, children }) {
   return <div className="dom2">

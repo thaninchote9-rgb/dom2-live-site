@@ -8,3 +8,5 @@ out/
 
 npm-debug.log*
 *.tsbuildinfo
+public/studio/vision-*/
+.studio-data/

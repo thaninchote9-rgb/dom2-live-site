@@ -14,6 +14,8 @@ const eslintConfig = [
       "out/**",
       "build/**",
       "next-env.d.ts",
+      "public/studio/vision-*/**",
+      "studio-art/*.cjs",
     ],
   },
 ];

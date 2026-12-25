@@ -1,0 +1,7 @@
+MediaPipe Tasks Vision 0.10.35 and Face Landmarker float16 v1
+Copyright The MediaPipe Authors / Google LLC.
+https://github.com/google-ai-edge/mediapipe
+https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+SHA256 64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff
+Distributed with the Apache 2.0 license in Apache-2.0.txt.
+The browser uses only face landmarks. No live camera or microphone is requested.

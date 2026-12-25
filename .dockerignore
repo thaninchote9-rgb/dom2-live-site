@@ -7,3 +7,5 @@ node_modules
 *.log
 coverage
 .private
+.studio-data
+public/studio/vision-*
