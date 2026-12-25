@@ -1,12 +1,11 @@
+import { Article } from "../../Article";
+import { Photo } from "../../Photo";
 import { cache } from "react";
 import { notFound, permanentRedirect } from "next/navigation";
-import { findManual } from "../../../lib/news.js";
+import { cardData, findManual } from "../../../lib/news.js";
 import { getTelegramPost, parseSlug } from "../../../lib/telegram.js";
 
 export const revalidate = 30;
-
-// Единая ссылка для кнопки на всех текущих и будущих страницах новостей.
-const TELEGRAM_CHANNEL_URL = "https://t.me/maxbrabusstrim";
 
 const getArticle = cache(async (slug) => {
   const manual = findManual(slug);
@@ -62,36 +61,10 @@ export default async function NewsArticlePage(props) {
   };
 
   return (
-    <main className="min-h-screen bg-[linear-gradient(135deg,#dbeafe,#fdf2f8_48%,#e0f2fe)] text-slate-900">
+    <Article {...cardData(article)} postUrl={article.postUrl}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }} />
-      <header className="border-b border-white/50 bg-white/80 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-4">
-          <a href="/" className="font-black text-slate-950">▶ Дом 2 Live</a>
-          <a href="/news" className="text-sm font-bold text-sky-700">Все новости</a>
-        </div>
-      </header>
-
-      <article className="mx-auto max-w-3xl px-4 py-10 md:py-14">
-        <a href="/news" className="text-sm font-bold text-sky-700">← К списку новостей</a>
-        <div className="mt-7 flex flex-wrap items-center gap-3 text-sm font-black">
-          <span className="rounded-full bg-slate-900 px-3 py-1 text-white">{article.tag}</span>
-          <time dateTime={article.publishedAt} className="text-slate-600">{article.date}</time>
-          {article.source === "telegram" ? <span className="text-slate-500">Telegram</span> : null}
-        </div>
-        <h1 className="mt-5 text-3xl font-black leading-tight tracking-tight md:text-5xl">{article.title}</h1>
-
-        <img src={article.image} alt={article.title} className="mt-8 aspect-video w-full rounded-3xl object-cover shadow-xl" />
-
-        <div className="mt-8 space-y-5 text-lg leading-8 text-slate-800">
-          {paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
-        </div>
-
-        {article.postUrl ? (
-          <a href={TELEGRAM_CHANNEL_URL} target="_blank" rel="noreferrer" className="mt-8 inline-flex rounded-2xl bg-sky-600 px-5 py-3 font-black text-white shadow-lg transition hover:bg-sky-700">
-            Открыть оригинал в Telegram →
-          </a>
-        ) : null}
-      </article>
-    </main>
+      {paragraphs.map((paragraph, i) => paragraph === article.title ? null : <p key={i}>{paragraph}</p>)}
+      {article.gallery?.map((src, i) => <figure key={src} className="mt-5"><Photo article src={src} alt={article.title + " · " + (i + 2)}/></figure>)}
+    </Article>
   );
 }

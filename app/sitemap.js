@@ -1,7 +1,7 @@
 import { getEpisodeFeed, siteOrigin, todayPath } from "../lib/episode-pages.js";
 import { getNews } from "../lib/news.js";
 
-// Даты изменений выпусков берутся из ленты админки.
+// Даты изменений выпусков берутся из ленты канала и админки.
 export const revalidate = 0;
 
 const baseUrl = siteOrigin;
@@ -9,7 +9,7 @@ const baseUrl = siteOrigin;
 /** Статичные разделы сайта. */
 const staticRoutes = [
   "/",
-  "/novosti",
+  "/shorts",
   "/archive",
   "/news",
   todayPath,

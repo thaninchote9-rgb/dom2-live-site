@@ -1,0 +1,62 @@
+.banner {
+  position: relative;
+  isolation:isolate;
+  overflow: hidden;
+  border-radius:20px;
+  margin:26px 0 36px;
+  color:#fff;
+  background:radial-gradient(ellipse 27% 250% at 10% 50%, #652e18 0%,#301e1a 34%,transparent 85%),
+    radial-gradient(ellipse 38% 220% at 95% 135%,#7e2a0d,transparent 72%),#19171a;
+}
+.banner>a {
+  display:flex;
+  align-items:center;
+  gap:clamp(16px,3vw,48px);
+  padding:18px 5% 18px 14%;
+  min-height:116px;
+}
+.art { position:absolute;inset:0 auto 0 0;width:14%;display:grid;place-items:center;z-index:-1 }
+.art picture { width:min(75%,112px);filter:drop-shadow(0 0 9px #f95f2455);animation:breathe 5s ease-in-out infinite }
+.art svg { position:absolute;left:0;top:50%;transform:translateY(-50%);height:100%;max-width:none;mask-image:linear-gradient(90deg,black 18%,transparent 74%) }
+.pulse { stroke-dasharray:18 134; stroke-width:1.6;stroke-linecap:round;stroke:#ffb063;animation:circuit 3.8s linear infinite;filter:drop-shadow(0 0 4px #ff722f) }
+.identity,.message { display:flex;flex-direction:column;gap:5px;line-height:1.32 }
+.identity strong {font-size:clamp(17px,1.6vw,24px);letter-spacing:.055em;white-space:nowrap;font-weight:800}
+.identity strong span {color:#ff8b42}
+.identity small {color:#d6c9c3;font-size:12px;}
+.message {padding-left:clamp(20px,3.3vw,48px);border-left:1px solid #ffffff30 }
+.message strong {font-size:clamp(20px,1.9vw,28px);font-weight:800;letter-spacing:-.03em}
+.message span {font-size:clamp(13px,1.08vw,16px);color:#e4dedc}
+.cta {position:relative;isolation:isolate;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:12px;
+  margin-left:auto;color:#24120b;font-weight:800;font-size:15px;white-space:nowrap;background:linear-gradient(105deg,#ff9d52,#ff7428);
+  border-radius:30px;min-height:46px;padding-inline:24px;transition:transform .24s,box-shadow .24s }
+.cta::before {content:"";position:absolute;inset:-20px auto -20px -50%;width:22%;background:linear-gradient(90deg,transparent,#fff8,transparent);animation:glint 6s ease-in-out infinite}
+.banner>a:hover .cta {transform:translateY(-2px);box-shadow:0 4px 20px #ff6b214a}
+.banner button {position:absolute;display:grid;place-items:center;bottom:9px;right:10px;background:#ffffff15;color:#fff;border-radius:50%;height:26px;width:26px}
+.banner button:hover {background:#ffffff40}
+.banner[data-paused=true] :is(.pulse,picture),.banner[data-paused=true] .cta::before {animation-play-state:paused}
+@keyframes circuit {to{stroke-dashoffset:-304}}
+@keyframes breathe {50%{transform:translateY(-3px);filter:drop-shadow(0 0 13px #ff7e2cad)}}
+@keyframes glint {0%,68%{transform:translateX(0) skewX(-20deg)}95%,100%{transform:translateX(800%) skewX(-20deg)}}
+@media(max-width:950px) {
+  .banner>a {gap:18px;padding:13px 5.6% 13px 12.5%;min-height:100px}
+  .message {padding-left:18px}
+  .art {width:12%}
+  .message strong {font-size:19px}
+  .cta {padding-inline:17px;font-size:13px;gap:7px;min-height:41px}
+}
+@media(max-width:760px) {
+  .banner {margin:18px 0 30px;background:radial-gradient(ellipse 52% 105% at 93% 35%,#7e3617,transparent 80%),#1e1818}
+  .banner>a {display:flex;flex-direction:column;align-items:flex-start;padding:18px 19px;gap:13px}
+  .identity {display:flex; align-items:center;flex-direction:row;gap:12px}
+  .identity strong {font-size:14px}
+  .identity small {font-size:10px}
+  .message {border:0;padding:0;max-width:72%;gap:3px}
+  .message strong {font-size:clamp(17px,5vw,22px)}
+  .message span {font-size:13px;max-width:235px}
+  .art {width:30%;inset:0 0 0 auto}
+  .art picture {width:min(100%,115px)}
+  .art svg {height:85%;left:auto;right:-48px;transform:translateY(-50%) rotate(180deg);mask-image:linear-gradient(90deg,black 15%,transparent 60%)}
+  .cta {margin:0;min-height:36px}
+}
+@media(max-width:380px) {.message strong {font-size:16px}.banner>a {padding:14px}}
+@media(prefers-reduced-motion: reduce) {.banner button {display:none}.pulse,.art picture,.cta::before {animation:none}}

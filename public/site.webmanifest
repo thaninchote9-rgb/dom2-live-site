@@ -4,8 +4,8 @@
   "description": "Дом 2 смотреть онлайн, свежие выпуски, эфиры, архив и новости.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#eaf2ff",
-  "theme_color": "#2563eb",
+  "background_color": "#f8f8fb",
+  "theme_color": "#f52660",
   "icons": [
     {
       "src": "/icon-192.png",

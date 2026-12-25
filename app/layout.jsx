@@ -1,3 +1,4 @@
+import { YOUTUBE_CHANNEL_URL } from "../lib/youtube-channel";
 import { Analytics } from "@vercel/analytics/next";
 import Script from "next/script";
 import "./globals.css";
@@ -5,13 +6,13 @@ import "./globals.css";
 export const metadata = {
   metadataBase: new URL("https://dom2-live.ru"),
   title: {
-    default: "Дом 2 смотреть онлайн бесплатно — Дом 2 Live",
+    default: "Дом-2 Live — свежие новости, выпуски и прямые эфиры",
     template: "%s | Дом 2 Live",
   },
   description:
     "Смотри Дом 2 онлайн бесплатно. Свежие выпуски, архив эфиров и новости участников.",
   openGraph: {
-    title: "Дом 2 смотреть онлайн бесплатно — Дом 2 Live",
+    title: "Дом-2 Live — свежие новости, выпуски и прямые эфиры",
     description:
       "Последние выпуски Дома-2, архив эфиров и новости участников.",
     url: "https://dom2-live.ru",
@@ -22,7 +23,7 @@ export const metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Дом 2 смотреть онлайн бесплатно — Дом 2 Live",
+    title: "Дом-2 Live — свежие новости, выпуски и прямые эфиры",
     description:
       "Последние выпуски Дома-2, архив эфиров и новости участников.",
     images: ["/og-cover.jpg"],
@@ -48,7 +49,7 @@ export default function RootLayout({ children }) {
     <html lang="ru">
       <body><script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: `[{"@context":"https://schema.org","@type":"WebSite","name":"Дом 2 Live","url":"https://dom2-live.ru","inLanguage":"ru-RU"},{"@context":"https://schema.org","@type":"Organization","name":"Дом 2 Live","url":"https://dom2-live.ru","logo":"https://dom2-live.ru/icon-192.png","sameAs":["https://www.youtube.com/@MaxBrabusRPL","https://t.me/maxbrabusstrim"]}]` }}
+          dangerouslySetInnerHTML={{ __html: `[{"@context":"https://schema.org","@type":"WebSite","name":"Дом 2 Live","url":"https://dom2-live.ru","inLanguage":"ru-RU"},{"@context":"https://schema.org","@type":"Organization","name":"Дом 2 Live","url":"https://dom2-live.ru","logo":"https://dom2-live.ru/icon-192.png","sameAs":["${YOUTUBE_CHANNEL_URL}","https://t.me/maxbrabusstrim"]}]` }}
         />
         {children}
         {process.env.VERCEL ? (

@@ -1,40 +1,14 @@
-// Синхронизация публичных Shorts нового YouTube-канала.
-// Главное видео управляется вручную через админку bot.rpl-live.ru.
-
 import fs from "node:fs";
+import { fetchCatalog } from "../lib/youtube-catalog.js";
+import { channelCatalog } from "../lib/home-media.js";
 
-import { fetchYoutubeShorts } from "../lib/youtube-shorts.js";
-import { YOUTUBE_SHORTS_URL } from "../lib/youtube-channel.js";
-const MEDIA_JS = "lib/home-media.js";
-
-function replaceShorts(source, entries) {
-  const items = entries.slice(0, 10).map((entry) => `  {
-    title: ${JSON.stringify(entry.title || "Короткое видео")},
-    date: "${entry.date || ""}",
-    videoId: "${entry.videoId}",
-  },`).join("\n");
-  const block = `export const shortVideoItems = [\n${items}${items ? "\n" : ""}];`;
-  const marker = /export const shortVideoItems = \[[\s\S]*?\];/;
-  if (!marker.test(source)) throw new Error("Не найден массив shortVideoItems");
-  return source.replace(marker, block);
+// Плановая полная сверка, включая старые страницы и удаления.
+// При ошибке загрузки не затираем последнюю успешную копию.
+const next = await fetchCatalog(channelCatalog, { full: true });
+if (JSON.stringify(next) !== JSON.stringify(channelCatalog)) {
+  const src = "// Публичный резерв на случай недоступности YouTube. Обновляет scripts/rotate-video.mjs.\n" +
+    "export const channelCatalog = " + JSON.stringify(next, null, 2) + ";\n";
+  fs.writeFileSync("lib/home-media.js", src, "utf8");
 }
-
-async function main() {
-  console.log("Проверяю Shorts:", YOUTUBE_SHORTS_URL);
-  const entries = await fetchYoutubeShorts();
-  const shorts = entries.slice(0, 10);
-
-  const source = fs.readFileSync(MEDIA_JS, "utf8");
-  const updated = replaceShorts(source, shorts);
-  if (updated === source) {
-    console.log("Список Shorts уже актуален.");
-    return;
-  }
-  fs.writeFileSync(MEDIA_JS, updated, "utf8");
-  console.log(`Синхронизировано Shorts: ${shorts.length}`);
-}
-
-main().catch((error) => {
-  console.error("Ошибка синхронизации Shorts:", error);
-  process.exit(1);
-});
+console.log("Видео и эфиры:", next.filter(v => v.section !== "shorts").length,
+  "Shorts:", next.filter(v => v.section === "shorts").length);
