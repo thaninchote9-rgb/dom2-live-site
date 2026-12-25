@@ -80,13 +80,19 @@ function stamp(frame) {
 }
 async function edit(frame,job) {
   const form=new FormData();
-  const options={model:"gpt-image-2.6-flare",size:"1024x1536",quality:"medium",n:"1",store:"false",output_format:"jpeg",output_compression:"92",moderation:"auto",safety_identifier:job.safety,prompt:job.prompt};
+  // The Images API accepts "store" only for JSON edits, not for multipart uploads.
+  const options={model:"gpt-image-2.6-flare",size:"1024x1536",quality:"medium",n:"1",output_format:"jpeg",output_compression:"92",moderation:"auto",safety_identifier:job.safety,prompt:job.prompt};
   for(const [k,v] of Object.entries(options))form.set(k,v);
   form.append("image[]",new Blob([jpeg.encode(frame,94).data],{type:"image/jpeg"}),"portrait.jpg");
   const response=await fetch("https://api.openai.com/v1/images/edits",{
     method:"POST",redirect:"error",headers:{Authorization:"Bearer "+job.key},body:form,signal:AbortSignal.timeout(115000),
   });
-  if(!response.ok)throw Error("provider");
+  if(!response.ok){
+    const {error}=await response.json().catch(()=>({}));
+    const safeCode=value=>typeof value==="string" && /^[a-z][a-z0-9_]{1,40}$/.test(value)?value:"none";
+    process.stderr.write(["image_api",response.status,safeCode(error?.code),safeCode(error?.param)].join(" "));
+    throw Error("provider");
+  }
   const {data}=await response.json();
   if(!data?.[0]?.b64_json)throw Error("provider");
   const output=decode(Buffer.from(data[0].b64_json,"base64"));

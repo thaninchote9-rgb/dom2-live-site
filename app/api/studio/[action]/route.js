@@ -58,8 +58,12 @@ function description(item) {
 function render(data){
   return new Promise((resolve,rejectPromise)=>{
     const child=spawn(process.execPath,["--max-old-space-size=108",path.join(process.cwd(),"studio-art","render.cjs")],
-      {stdio:["pipe","pipe","ignore"],timeout:125000,windowsHide:true,env:{SystemRoot:process.env.SystemRoot}});
-    const fail=()=>rejectPromise(new StudioError(502,"Не удалось создать фото. Попробуй другой портрет. Попытка сохранена."));
+      {stdio:["pipe","pipe","pipe"],timeout:125000,windowsHide:true,env:{SystemRoot:process.env.SystemRoot}});
+    child.stderr.on("data",chunk=>{
+      const status=String(chunk);
+      if(/^image_api [45]\d\d [a-z0-9_]{1,41} [a-z0-9_]{1,41}$/.test(status)) console.warn("[studio]",status);
+    });
+    const fail=()=>rejectPromise(new StudioError(502,data.key?"OpenAI не удалось создать фото. Попытка сохранена.":"Не удалось создать фото. Попробуй другой портрет. Попытка сохранена."));
     let result="";
     child.on("error",fail);
     child.stdin.on("error",fail);

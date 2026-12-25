@@ -43,6 +43,7 @@ export default function Editor() {
   const [busy,setBusy]=useState("");
   const [family,setFamily]=useState("Все");
   const [expanded,setExpanded]=useState(false);
+  const [useTemplate,setUseTemplate]=useState(false);
   const grid=useRef(null);
   const actionPanel=useRef(null);
   const [back,setBack]=useState("edit");
@@ -62,7 +63,7 @@ export default function Editor() {
   const hasTrial=!user||user.trial;
   const packSection=tab==="Причёски"||tab==="Платья";
   const locked=o=>!(o.access==="trial" && hasTrial) && !(user?.credits>0 && (o.access!=="pack"||user.full)&&state?.ai);
-  const mode=state?.ai?"openai":"template";
+  const mode=state?.ai&&!(free&&useTemplate)?"openai":"template";
   const working=!!busy;
   function go(page) {
     setStep(page);setError("");setConfirm(false);
@@ -112,7 +113,7 @@ export default function Editor() {
     if(!portrait)return input.current?.click();
     if(needSmile)return setError("Выбери селфи с открытой улыбкой, чтобы были видны зубы.");
     if(!consent)return setError("Подтверди согласие на обработку фото.");
-    run(state?.ai?"Создаём образ. Это может занять до двух минут…":"Примеряем образ…",async()=>{
+    run(mode==="openai"?"Создаём образ. Это может занять до двух минут…":"Примеряем образ…",async()=>{
       try {
         if(!user)await api("start",{});
         const r=await api("create",portrait.blob,{"Content-Type":"image/jpeg","x-engine":mode,"x-style":item.id,"x-consent":"portrait-v1","x-points":JSON.stringify(portrait.points)});
@@ -208,9 +209,12 @@ export default function Editor() {
         <div className={s.footer} ref={actionPanel}>
           {free?<p><b>{item.name}</b> · Первое фото бесплатно с водяным знаком Дом-2 Live.</p>:
             <p><b>{tab}</b> · {!allowed?(item.access==="trial"?"Бесплатная примерка уже использована.":"Эта категория доступна после оплаты."):"Фото без водяного знака."}</p>}
-          {allowed && <p className={s.mode}>{state?.ai?"Образ создаст OpenAI по твоему фото.":"Студия совместит твоё лицо с готовым образом."} Без регистрации. Фото доступно в этом браузере 24 часа.</p>}
+          {allowed && <p className={s.mode}>{mode==="openai"?"Образ создаст OpenAI по твоему фото.":"Студия совместит твоё лицо с готовым образом."} Без регистрации. Фото доступно в этом браузере 24 часа.</p>}
+          {free&&state?.ai&&(useTemplate||error)&&<button className={s.link} disabled={working}
+            onClick={()=>{setUseTemplate(!useTemplate);setError("");setConsent(false)}}>
+            {useTemplate?"Вернуться к OpenAI":"Попробовать по шаблону без OpenAI"}</button>}
           {portrait&&allowed&&<label className={s.consent}><input checked={consent} disabled={working} type="checkbox" onChange={e=>setConsent(e.target.checked)}/>
-            <span>Мне есть 18 лет. Разрешаю обработать моё селфи {state?.ai?"на сайте и в OpenAI":"на сайте"}. <a target="_blank" rel="noreferrer" href="/studio/privacy">Подробнее</a></span>
+            <span>Мне есть 18 лет. Разрешаю обработать моё селфи {mode==="openai"?"на сайте и в OpenAI":"на сайте"}. <a target="_blank" rel="noreferrer" href="/studio/privacy">Подробнее</a></span>
           </label>}
           <button className={s.primary} disabled={working||!state||(!!portrait&&allowed&&(!consent||state.busy||!!needSmile))} onClick={create}>
             {!allowed?"Посмотреть тариф · "+price(item.access==="pack"?5:1):!portrait?"Выбрать фото":free?"Создать бесплатно":"Создать за 1 фото"}<Icon name="right" size={18}/>
